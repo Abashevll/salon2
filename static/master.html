@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html lang="kk"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Шебер – Көркем</title><link rel="stylesheet" href="/static/style.css"></head>
+<body><header id="hdr"></header>
+<div class="pagehead"><div class="wrap"><h1 id="t">Шебер</h1><p id="cat"></p></div></div>
+<div class="wrap"><section><div class="detail" id="d"></div></section>
+<section><h2>Шебер орындайтын қызметтер</h2><div class="grid" id="ss"></div></section></div>
+<footer id="ftr"></footer><div class="toast" id="toast"></div>
+<script src="/static/app.js"></script>
+<script>
+init().then(async()=>{const id=new URLSearchParams(location.search).get("id");
+const[ss,ms]=await Promise.all([api("/api/services"),api("/api/masters")]);
+const m=ms.find(x=>x.id==id);if(!m){$("#d").innerHTML=`<p>Шебер табылмады. <a href="/masters">Барлық шеберлер</a></p>`;return}
+document.title=m.name+" – Көркем";$("#t").textContent=m.name;$("#cat").textContent="Маман: "+m.cat;
+const l=ss.filter(s=>s.cat===m.cat);
+$("#d").innerHTML=`${media(m.photo,esc(m.name[0]),"av")}<div><p>${esc(m.bio||"")}</p><div class="facts"><div class="fact"><b>${m.experience||0} жыл</b>тәжірибе</div><div class="fact"><b>${esc(m.cat)}</b>бағыт</div><div class="fact"><b>${l.length}</b>қызмет</div></div><a class="btn" href="/book?master=${m.id}">Жазылу</a></div>`;
+$("#ss").innerHTML=l.map(svcCard).join("")||`<p class="muted">Қызмет жоқ</p>`});
+</script></body></html>

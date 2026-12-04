@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="kk"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Қызмет – Көркем</title><link rel="stylesheet" href="/static/style.css"></head>
+<body><header id="hdr"></header>
+<div class="pagehead"><div class="wrap"><h1 id="t">Қызмет</h1><p id="cat"></p></div></div>
+<div class="wrap"><section><div class="detail" id="d"></div></section>
+<section><h2>Қызметті орындайтын шеберлер</h2><div class="grid" id="ms"></div></section>
+<section><h2>Осы санаттағы басқа қызметтер</h2><div class="grid" id="more"></div></section></div>
+<footer id="ftr"></footer><div class="toast" id="toast"></div>
+<script src="/static/app.js"></script>
+<script>
+init().then(async()=>{const id=new URLSearchParams(location.search).get("id");
+const[ss,ms]=await Promise.all([api("/api/services"),api("/api/masters")]);
+const s=ss.find(x=>x.id==id);if(!s){$("#d").innerHTML=`<p>Қызмет табылмады. <a href="/services">Барлық қызметтер</a></p>`;return}
+document.title=s.name+" – Көркем";$("#t").textContent=s.name;$("#cat").textContent=s.cat;
+$("#d").innerHTML=`${media(s.img,s.icon)}<div><p>${esc(s.description||"")}</p><div class="facts"><div class="fact"><b>${fmt(s.price)}</b>баға</div><div class="fact"><b>${s.minutes} мин</b>ұзақтығы</div><div class="fact"><b>${esc(s.cat)}</b>санат</div></div><a class="btn" href="/book?service=${s.id}">Жазылу</a></div>`;
+$("#ms").innerHTML=ms.filter(m=>m.cat===s.cat).map(mastCard).join("")||`<p class="muted">Қазір шебер жоқ</p>`;
+$("#more").innerHTML=ss.filter(x=>x.cat===s.cat&&x.id!==s.id).map(svcCard).join("")||`<p class="muted">Бұл санатта басқа қызмет жоқ</p>`});
+</script></body></html>

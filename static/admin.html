@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="kk"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Әкімші панелі – Көркем</title><link rel="stylesheet" href="/static/style.css"></head>
+<body><header id="hdr"></header>
+<div class="pagehead"><div class="wrap"><h1>Әкімші панелі</h1><p>Жазылулар, қызметтер және шеберлер басқармасы</p></div></div>
+<div class="wrap"><section><div class="stats" id="stats"></div>
+<div class="tabs"><button class="chip on" data-t="bk">Жазылулар</button><button class="chip" data-t="sv">Қызметтер</button><button class="chip" data-t="ms">Шеберлер</button></div>
+<div id="bk"></div>
+<div id="sv" hidden><div class="panel"><b>Санат суреттері</b> <span class="muted">(сурет жоқ қызметтерге осы сурет көрсетіледі)</span><div id="aCat"></div></div><div id="aServ" class="panel"></div><div class="panel"><b>Жаңа қызмет қосу</b>
+<div class="addp"><input id="sName" placeholder="Атауы"><input id="sPrice" type="number" placeholder="Бағасы, ₸"><input id="sMin" type="number" placeholder="Ұзақтығы, мин"><input id="sCat" placeholder="Санат (Шаш)"><input id="sIcon" placeholder="Белгіше ✨" maxlength="2"><input id="sDesc" placeholder="Сипаттама"></div><button class="btn sm" id="sGo">Қосу</button></div></div>
+<div id="ms" hidden><div id="aMast" class="panel"></div><div class="panel"><b>Жаңа шебер қосу</b>
+<div class="addp"><input id="mName" placeholder="Аты"><input id="mCat" placeholder="Санат (Шаш)"><input id="mExp" type="number" placeholder="Тәжірибе, жыл"><input id="mBio" placeholder="Қысқаша сипаттама"></div><button class="btn sm" id="mGo">Қосу</button></div></div>
+</section></div>
+<footer id="ftr"></footer><div class="toast" id="toast"></div>
+<script src="/static/app.js"></script>
+<script>
+const ST=["Күтілуде","Расталды","Орындалды","Бас тартылды"];
+document.querySelector(".tabs").onclick=e=>{const t=e.target.dataset.t;if(!t)return;
+document.querySelectorAll(".tabs .chip").forEach(b=>b.classList.toggle("on",b===e.target));["bk","sv","ms"].forEach(i=>$("#"+i).hidden=i!==t)};
+async function load(){const[st,bs,ss,ms,cs]=await Promise.all([api("/api/admin/stats"),api("/api/admin/bookings"),api("/api/admin/services"),api("/api/admin/masters"),api("/api/categories")]);
+$("#stats").innerHTML=[["Барлық жазылу",st.total],["Бүгін",st.today],["Күтілуде",st.pending],["Табыс",fmt(st.revenue)],["Клиент",st.clients]].map(([a,b])=>`<div>${a}<b>${b}</b></div>`).join("");
+$("#bk").innerHTML=bs.length?bs.map(b=>`<div class="panel"><div class="line"><b>${fd(b.start)} · ${esc(b.service)}</b><b>${fmt(b.price)}</b></div>
+<div class="muted">Клиент: ${esc(b.uname)} ${esc(b.uphone)} · Шебер: ${esc(b.master)}${b.note?" · "+esc(b.note):""}</div>
+<div class="line">${tag(b.status)}<select data-bid="${b.id}">${ST.map(s=>`<option ${s===b.status?"selected":""}>${s}</option>`).join("")}</select></div></div>`).join(""):`<p class="muted">Жазылу әлі жоқ.</p>`;
+$("#aCat").innerHTML=cs.map(c=>`<div class="line"><span>${thumb(c.photo,c.icon)} ${esc(c.name)}</span><a class="upl" data-up="category" data-key="${esc(c.name)}">📷 сурет жүктеу</a></div>`).join("");
+$("#aServ").innerHTML=ss.map(p=>`<div class="line prow"><span>${thumb(p.img,p.icon)} ${esc(p.name)} <span class="muted">(${esc(p.cat)}, ${p.minutes} мин)</span></span><span><a class="upl" data-up="service" data-key="${p.id}">📷 сурет</a> <input type="number" value="${p.price}" data-sp="${p.id}" aria-label="Баға"> <label style="display:inline"><input type="checkbox" data-sa="${p.id}" ${p.active?"checked":""}> көрсетілсін</label></span></div>`).join("");
+$("#aMast").innerHTML=ms.map(m=>`<div class="line"><span>${thumb(m.photo,esc(m.name[0]))} ${esc(m.name)} <span class="muted">(${esc(m.cat)}, ${m.experience||0} жыл)</span></span><span>${m.login?`<span class="tag ok">${esc(m.login)}</span>`:`<a class="upl" data-acc="${m.id}">🔑 аккаунт ашу</a>`} <a class="upl" data-up="master" data-key="${m.id}">📷 сурет</a> <label style="display:inline"><input type="checkbox" data-ma="${m.id}" ${m.active?"checked":""}> жұмыста</label></span></div>`).join("")}
+const thumb=(src,icon)=>src?`<img class="thumb" src="${esc(src)}" alt="">`:`<span class="thumb ph">${icon}</span>`;
+function shrink(f){return new Promise((ok,no)=>{const im=new Image(),u=URL.createObjectURL(f);im.onload=()=>{const k=Math.min(1,900/Math.max(im.width,im.height)),c=document.createElement("canvas");c.width=im.width*k;c.height=im.height*k;c.getContext("2d").drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);ok(c.toDataURL("image/jpeg",.85))};im.onerror=()=>no(new Error("Файлды сурет ретінде ашу мүмкін емес"));im.src=u})}
+function pick(kind,key){const i=document.createElement("input");i.type="file";i.accept="image/*";
+i.onchange=async()=>{const f=i.files[0];if(!f)return;try{const data=await shrink(f);await api("/api/admin/upload","POST",{kind,key:String(key),data});toast("Сурет жүктелді");load()}catch(x){toast(x.message)}};i.click()}
+document.addEventListener("click",async e=>{const u=e.target.closest("[data-up]");if(u)return pick(u.dataset.up,u.dataset.key);
+const a=e.target.closest("[data-acc]");if(!a)return;const email=prompt("Шебердің email-ы (логин):");if(!email)return;const password=prompt("Құпиясөз (кемінде 6 таңба):");if(!password)return;
+try{await api(`/api/admin/masters/${a.dataset.acc}/account`,"POST",{email,password});toast("Аккаунт ашылды");load()}catch(x){toast(x.message)}});
+$("#bk").onchange=async e=>{const id=e.target.dataset.bid;if(!id)return;await api(`/api/admin/bookings/${id}/status`,"POST",{status:e.target.value});toast("Статус жаңартылды");load()};
+$("#aServ").onchange=async e=>{const id=e.target.dataset.sp||e.target.dataset.sa;if(!id)return;const r=e.target.closest(".prow");
+try{await api("/api/admin/services/"+id,"POST",{price:+r.querySelector("[data-sp]").value,active:r.querySelector("[data-sa]").checked});toast("Сақталды")}catch(x){toast(x.message)}};
+$("#aMast").onchange=async e=>{const id=e.target.dataset.ma;if(!id)return;await api("/api/admin/masters/"+id,"POST",{active:e.target.checked});toast("Сақталды")};
+$("#sGo").onclick=async()=>{try{await api("/api/admin/services","POST",{name:$("#sName").value,price:+$("#sPrice").value,minutes:+$("#sMin").value||60,cat:$("#sCat").value||"Шаш",icon:$("#sIcon").value||"✨",description:$("#sDesc").value});
+["#sName","#sPrice","#sMin","#sCat","#sIcon","#sDesc"].forEach(i=>$(i).value="");toast("Қызмет қосылды");load()}catch(x){toast(x.message)}};
+$("#mGo").onclick=async()=>{try{await api("/api/admin/masters","POST",{name:$("#mName").value,cat:$("#mCat").value||"Шаш",bio:$("#mBio").value,experience:+$("#mExp").value||0});
+["#mName","#mCat","#mBio","#mExp"].forEach(i=>$(i).value="");toast("Шебер қосылды");load()}catch(x){toast(x.message)}};
+init("admin").then(ok=>ok&&load());
+</script></body></html>

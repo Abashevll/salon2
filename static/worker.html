@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="kk"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Жұмыс кабинеті – Көркем</title><link rel="stylesheet" href="/static/style.css"></head>
+<body><header id="hdr"></header>
+<div class="pagehead"><div class="wrap"><h1>Жұмыс кабинеті</h1><p id="who"></p></div></div>
+<div class="wrap"><section><div class="stats" id="stats"></div>
+<div class="tabs"><button class="chip on" data-t="bk">Менің жазылуларым</button><button class="chip" data-t="pf">Профиль</button></div>
+<div id="bk"><div class="chips" id="flt"></div><div id="list"></div></div>
+<div id="pf" hidden><div class="detail"><div id="ph"></div><div class="formbox">
+<label>Қысқаша сипаттама<textarea id="bio" rows="4" maxlength="300"></textarea></label>
+<label>Тәжірибе, жыл<input id="exp" type="number" min="0"></label>
+<button class="btn" id="save">Сақтау</button><a class="upl" id="up">📷 Фото жүктеу</a></div></div></div>
+</section></div>
+<footer id="ftr"></footer><div class="toast" id="toast"></div>
+<script src="/static/app.js"></script>
+<script>
+const FL=["Барлығы","Күтілуде","Расталды","Орындалды","Бас тартылды"];
+const NEXT={"Күтілуде":[["Расталды","Растау"],["Бас тартылды","Бас тарту"]],"Расталды":[["Орындалды","Орындалды деп белгілеу"],["Бас тартылды","Бас тарту"]]};
+let bs=[],f="Барлығы",me=null;
+function draw(){
+  $("#flt").innerHTML=FL.map(s=>`<button class="chip ${s===f?"on":""}" data-f="${s}">${s}</button>`).join("");
+  const days={};bs.filter(b=>f==="Барлығы"||b.status===f).forEach(b=>{const k=b.start.slice(0,10);(days[k]=days[k]||[]).push(b)});
+  $("#list").innerHTML=Object.entries(days).map(([d,l])=>`<h3>${fd(d+" 00:00").slice(0,10)}</h3>`+l.map(b=>`<div class="panel"><div class="line"><b>${b.start.slice(11)} · ${b.icon} ${esc(b.service)}</b><b>${fmt(b.price)}</b></div>
+   <div class="muted">Клиент: ${esc(b.uname)} ${esc(b.uphone)} · ${b.minutes} мин${b.note?" · "+esc(b.note):""}</div>
+   <div class="line">${tag(b.status)}<span>${(NEXT[b.status]||[]).map(([s,t])=>`<button class="btn sm ${s==="Бас тартылды"?"dark":""}" data-id="${b.id}" data-s="${s}">${t}</button>`).join(" ")}</span></div></div>`).join("")).join("")||`<p class="muted">Бұл бөлімде жазылу жоқ.</p>`}
+async function load(){
+  const[st,l]=await Promise.all([api("/api/worker/stats"),api("/api/worker/bookings")]);bs=l;
+  $("#stats").innerHTML=[["Бүгін",st.today],["Растауды күтуде",st.pending],["Орындалған",st.done],["Табыс",fmt(st.earned)]].map(([a,b])=>`<div>${a}<b>${b}</b></div>`).join("");draw()}
+$("#flt").onclick=e=>{if(e.target.dataset.f){f=e.target.dataset.f;draw()}};
+$("#list").onclick=async e=>{const id=e.target.dataset.id;if(!id)return;
+  try{await api(`/api/worker/bookings/${id}/status`,"POST",{status:e.target.dataset.s});toast("Статус жаңартылды");load()}catch(x){toast(x.message)}};
+document.querySelector(".tabs").onclick=e=>{const t=e.target.dataset.t;if(!t)return;
+  document.querySelectorAll(".tabs .chip").forEach(b=>b.classList.toggle("on",b===e.target));["bk","pf"].forEach(i=>$("#"+i).hidden=i!==t)};
+async function profile(){me=await api("/api/worker/profile");$("#who").textContent=`${me.name} · маман: ${me.cat}`;
+  $("#ph").innerHTML=media(me.photo,esc(me.name[0]),"av");$("#bio").value=me.bio||"";$("#exp").value=me.experience||0}
+$("#save").onclick=async()=>{try{await api("/api/worker/profile","POST",{bio:$("#bio").value,experience:+$("#exp").value||0});toast("Сақталды")}catch(x){toast(x.message)}};
+function shrink(f){return new Promise((ok,no)=>{const im=new Image(),u=URL.createObjectURL(f);im.onload=()=>{const k=Math.min(1,900/Math.max(im.width,im.height)),c=document.createElement("canvas");c.width=im.width*k;c.height=im.height*k;c.getContext("2d").drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);ok(c.toDataURL("image/jpeg",.85))};im.onerror=()=>no(new Error("Файлды сурет ретінде ашу мүмкін емес"));im.src=u})}
+$("#up").onclick=()=>{const i=document.createElement("input");i.type="file";i.accept="image/*";
+  i.onchange=async()=>{const f=i.files[0];if(!f)return;try{await api("/api/admin/upload","POST",{kind:"master",key:String(me.id),data:await shrink(f)});toast("Фото жүктелді");profile()}catch(x){toast(x.message)}};i.click()};
+init("worker").then(ok=>{if(ok){profile();load()}});
+</script></body></html>
